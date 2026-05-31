@@ -1,16 +1,83 @@
-<div class="row">
-  <div class="col-12 mb-3">
-    <div *ngIf="authService.isLoggedIn()">
-      <button class="btn btn-primary" (click)="addTrip()">
-        Add Trip
+<div class="container-fluid py-3">
+
+  <div class="row g-2 mb-3 align-items-end">
+
+    <div class="col-md-4">
+      <label class="form-label small fw-semibold">Search</label>
+      <input
+        type="text"
+        class="form-control form-control-sm"
+        placeholder="Name, resort, or description…"
+        [(ngModel)]="searchKeyword"
+        (ngModelChange)="applyFilters()"
+      />
+    </div>
+
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold">Sort By</label>
+      <select
+        class="form-select form-select-sm"
+        [(ngModel)]="sortField"
+        (ngModelChange)="applyFilters()"
+      >
+        <option *ngFor="let opt of sortOptions" [value]="opt.value">{{ opt.label }}</option>
+      </select>
+    </div>
+
+    <div class="col-md-1">
+      <label class="form-label small fw-semibold">Order</label>
+      <button class="btn btn-outline-secondary btn-sm w-100" (click)="toggleSortOrder()">
+        {{ sortOrder === 'asc' ? '↑ Asc' : '↓ Desc' }}
       </button>
     </div>
+
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold">Min Price ($)</label>
+      <input
+        type="number" min="0"
+        class="form-control form-control-sm"
+        [(ngModel)]="minPrice"
+        (ngModelChange)="applyFilters()"
+      />
+    </div>
+
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold">Max Price ($)</label>
+      <input
+        type="number" min="0"
+        class="form-control form-control-sm"
+        [(ngModel)]="maxPrice"
+        (ngModelChange)="applyFilters()"
+      />
+    </div>
+
+    <div class="col-md-1">
+      <label class="form-label small fw-semibold">&nbsp;</label>
+      <button class="btn btn-outline-danger btn-sm w-100" (click)="resetFilters()">Reset</button>
+    </div>
+
   </div>
-  <div *ngFor="let trip of trips" class="col-md-4">
-    <app-trip-card
-      [trip]="trip"
-      [isLoggedIn]="authService.isLoggedIn()"
-      class="card-deck mt-2">
-    </app-trip-card>
+
+  <div class="row mb-2">
+    <div class="col">
+      <span class="text-muted small">{{ trips.length }} trip(s) shown</span>
+    </div>
+    <div class="col-auto" *ngIf="authService.isLoggedIn()">
+      <button class="btn btn-primary btn-sm" (click)="addTrip()">+ Add Trip</button>
+    </div>
   </div>
+
+  <div class="row">
+    <div *ngFor="let trip of trips" class="col-md-4">
+      <app-trip-card
+        [trip]="trip"
+        [isLoggedIn]="authService.isLoggedIn()"
+        class="card-deck mt-2">
+      </app-trip-card>
+    </div>
+    <div *ngIf="trips.length === 0" class="col-12 text-center text-muted py-5">
+      No trips match your search criteria.
+    </div>
+  </div>
+
 </div>
