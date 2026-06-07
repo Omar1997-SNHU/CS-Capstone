@@ -1,57 +1,59 @@
 const mongoose = require('mongoose');
-const host     = process.env.DB_HOST || '127.0.0.1';
-const dbURI    = `mongodb://${host}/travlr`;
-const readLine = require('readline');
+
+const host  = process.env.DB_HOST || '127.0.0.1';
+const port  = process.env.DB_PORT || '27017';
+const dbName = process.env.DB_NAME || 'travlr';
+const dbURI = `mongodb://${host}:${port}/${dbName}`;
+
+// Connection pool: up to 10 simultaneous connections; 5s server selection timeout
+const CONNECTION_OPTIONS = {
+  maxPoolSize:            10,
+  serverSelectionTimeoutMS: 5000,
+  socketTimeoutMS:        45000
+};
 
 const connect = () => {
-  setTimeout(() => mongoose.connect(dbURI, {}), 1000);
+  mongoose.connect(dbURI, CONNECTION_OPTIONS).catch(err => {
+    console.error('[DB] Initial connection failed:', err.message);
+  });
 };
 
 mongoose.connection.on('connected', () => {
-  console.log(`Mongoose connected to ${dbURI}`);
+  console.log(`[DB] Connected to ${dbURI} (pool: ${CONNECTION_OPTIONS.maxPoolSize})`);
 });
+
 mongoose.connection.on('error', err => {
-  console.log('Mongoose connection error: ', err);
+  console.error('[DB] Connection error:', err.message);
 });
+
 mongoose.connection.on('disconnected', () => {
-  console.log('Mongoose disconnected');
+  console.warn('[DB] Disconnected — retrying in 5s…');
+  setTimeout(connect, 5000);   // auto-reconnect
 });
 
-if (process.platform === 'win32') {
-  const r1 = readLine.createInterface({
-    input:  process.stdin,
-    output: process.stdout
-  });
-  r1.on('SIGINT', () => {
-    process.emit('SIGINT');
-  });
-}
-
-const gracefulShutdown = (msg) => {
-  mongoose.connection.close(() => {
-    console.log(`Mongoose disconnected through ${msg}`);
-  });
+// Graceful shutdown helpers
+const gracefulShutdown = async (signal) => {
+  await mongoose.connection.close();
+  console.log(`[DB] Connection closed via ${signal}`);
 };
 
-process.once('SIGUSR2', () => {
-  gracefulShutdown('nodemon restart');
+if (process.platform === 'win32') {
+  const readline = require('readline');
+  readline.createInterface({ input: process.stdin, output: process.stdout })
+    .on('SIGINT', () => process.emit('SIGINT'));
+}
+
+process.once('SIGUSR2', async () => {
+  await gracefulShutdown('nodemon restart');
   process.kill(process.pid, 'SIGUSR2');
 });
 
-process.on('SIGINT', () => {
-  gracefulShutdown('app termination');
-  process.exit(0);
-});
+process.on('SIGINT',  async () => { await gracefulShutdown('SIGINT');  process.exit(0); });
+process.on('SIGTERM', async () => { await gracefulShutdown('SIGTERM'); process.exit(0); });
 
-process.on('SIGTERM', () => {
-  gracefulShutdown('app shutdown');
-  process.exit(0);
-});
-
-// initial connection to DB
 connect();
 
-// Import Mongoose schema
 require('./travlr');
+require('./user');
 
 module.exports = mongoose;

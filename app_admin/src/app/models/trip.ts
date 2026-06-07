@@ -1,24 +1,15 @@
-/**
- * @interface Trip
- * Mirrors the Mongoose TripSchema in app_api/models/travlr.js.
- */
 export interface Trip {
-  /** Assigned by MongoDB on creation. */
   _id: string;
-  /** URL-safe identifier */
+  /** URL-safe unique identifier (e.g. BALI2024). Unique constraint enforced at DB level. */
   code: string;
-  /** Displayed in cards and page titles. */
   name: string;
-  /** Duration string */
+  /** Duration string (e.g. "4 nights / 5 days"). */
   length: string;
-  /** Serialised string over the API. */
+  /** Departure date — ISO 8601 string over the wire. */
   start: Date;
-  /** Resort or destination property name. */
   resort: string;
-  /** Formatted currency string */
-  perPerson: string;
-  /** Filename relative to assets/images/. */
+  /** Per-person price as a number (migrated from string). Use toLocaleString() for display. */
+  perPerson: number;
   image: string;
-  /** Marketing copy shown in the trip card body. */
   description: string;
 }

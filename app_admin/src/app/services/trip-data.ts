@@ -17,7 +17,6 @@ export class TripDataService {
 
   constructor(private http: HttpClient, private authService: AuthenticationService) {}
 
-  // Builds Authorization header for protected routes
   private getAuthHeaders(): HttpHeaders {
     return new HttpHeaders({
       'Content-Type': 'application/json',
@@ -27,7 +26,6 @@ export class TripDataService {
 
   clearCache(): void { this.cache.clear(); }
 
-  // Fetches trips with optional server-side sort/pagination; populates cache
   getTrips(sortBy?: SortField, order: SortOrder = 'asc', page = 1, limit = 10): Observable<Trip[]> {
     let params = new HttpParams().set('page', page).set('limit', limit);
     if (sortBy) params = params.set('sortBy', sortBy).set('order', order);
@@ -36,7 +34,6 @@ export class TripDataService {
     );
   }
 
-  // Returns from cache (O(1)) if available; otherwise calls API and caches result
   getTrip(tripCode: string): Observable<Trip[]> {
     if (this.cache.has(tripCode)) return of([this.cache.get(tripCode)!]);
     return this.http.get<Trip[]>(`${this.apiBaseUrl}trips/${tripCode}`).pipe(
@@ -59,7 +56,7 @@ export class TripDataService {
     return this.http.delete(`${this.apiBaseUrl}trips/${tripCode}`, { headers: this.getAuthHeaders() });
   }
 
-  // Linear search O(n): matches keyword against name, resort, description
+  // Linear search O(n): keyword match across name, resort, description
   filterByKeyword(trips: Trip[], keyword: string): Trip[] {
     const term = keyword.trim().toLowerCase();
     if (!term) return trips;
@@ -70,13 +67,11 @@ export class TripDataService {
     );
   }
 
-  // Timsort O(n log n): handles string, numeric (perPerson), and date (start) fields
+  // Timsort O(n log n): perPerson is now a number — no string-stripping needed
   sortTrips(trips: Trip[], field: SortField, order: SortOrder = 'asc'): Trip[] {
     return [...trips].sort((a, b) => {
       if (field === 'perPerson') {
-        const va = parseFloat(a.perPerson.replace(/[^0-9.]/g, ''));
-        const vb = parseFloat(b.perPerson.replace(/[^0-9.]/g, ''));
-        return order === 'asc' ? va - vb : vb - va;
+        return order === 'asc' ? a.perPerson - b.perPerson : b.perPerson - a.perPerson;
       }
       if (field === 'start') {
         const va = new Date(a.start).getTime();
@@ -103,11 +98,8 @@ export class TripDataService {
     return null;
   }
 
-  // Price range filter O(n): strips currency chars before numeric comparison
+  // Price range filter O(n): perPerson is now a plain number — direct comparison
   filterByPriceRange(trips: Trip[], min: number, max: number): Trip[] {
-    return trips.filter(t => {
-      const price = parseFloat(t.perPerson.replace(/[^0-9.]/g, ''));
-      return price >= min && price <= max;
-    });
+    return trips.filter(t => t.perPerson >= min && t.perPerson <= max);
   }
 }

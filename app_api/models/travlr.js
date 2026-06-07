@@ -1,22 +1,25 @@
 const mongoose = require('mongoose');
 
-/**
- * Mongoose schema for the trips collection.
- * All fields required; code and name are indexed for fast lookups.
- * perPerson stored as String to preserve pre-formatted currency (e.g. "$1,995.00").
- */
+// Review subdocument — embedded inside Trip for locality of reads
+const reviewSchema = new mongoose.Schema({
+  author:    { type: String, required: true, trim: true },
+  rating:    { type: Number, required: true, min: 1, max: 5 },
+  body:      { type: String, required: true, trim: true },
+  createdAt: { type: Date, default: Date.now }
+});
+
 const tripSchema = new mongoose.Schema({
   code: {
     type: String,
     required: true,
-    index: true,
+    unique: true,   // enforces no duplicate codes at DB level
     trim: true
   },
   name: {
     type: String,
     required: true,
-    index: true,
-    trim: true
+    trim: true,
+    index: true
   },
   length: {
     type: String,
@@ -32,10 +35,11 @@ const tripSchema = new mongoose.Schema({
     required: true,
     trim: true
   },
+  // Migrated from String → Number for correct numeric queries and sorting
   perPerson: {
-    type: String,
+    type: Number,
     required: true,
-    trim: true
+    min: [0, 'Price must be a positive number']
   },
   image: {
     type: String,
@@ -44,8 +48,18 @@ const tripSchema = new mongoose.Schema({
   },
   description: {
     type: String,
-    required: true
-  }
+    required: true,
+    trim: true
+  },
+  reviews: [reviewSchema]   // embedded array; good for read-heavy, small review sets
+});
+
+// Compound index: supports sort-by-date queries that also filter/lookup by code
+tripSchema.index({ start: 1, code: 1 });
+
+// Virtual: returns perPerson formatted as USD string (e.g. "$4,999.00")
+tripSchema.virtual('perPersonFormatted').get(function () {
+  return `$${this.perPerson.toLocaleString('en-US', { minimumFractionDigits: 2 })}`;
 });
 
 const Trip = mongoose.model('trips', tripSchema);
